@@ -119,18 +119,148 @@ def api_scan(cfg: ScanConfig):
     bears = sorted([s for s in res if s["trend"] == "BEARISH"], key=lambda x: x["score"], reverse=True)
     return {"total": len(res), "bullish_count": len(bulls), "bearish_count": len(bears), "top3_bullish": bulls[:3], "top3_bearish": bears[:3], "stocks": sorted(res, key=lambda x: x["score"], reverse=True)}
 
-HTML_UI = """<!DOCTYPE html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>BRAHMOS F&O Screener</title><script src="https://tailwindcss.com"></script><script src="https://unpkg.com"></script><style>body{background:#f4f6f9;font-family:sans-serif}.bull{background:#f0fdf4;border:1.5px solid #4ade80}.bear{background:#fef2f2;border:1.5px solid #f87171}</style></head><body class="text-slate-800">
-<header class="bg-white border-b px-4 py-2.5 flex flex-wrap justify-between items-center sticky top-0 z-20 shadow-sm"><div class="flex items-center gap-3"><span class="bg-slate-900 text-emerald-400 font-black px-3 py-1 rounded-lg text-sm">🚀 BRAHMOS</span><input id="q" onkeyup="draw()" placeholder="Search F&O..." class="bg-slate-100 rounded px-3 py-1 text-xs border"></div><div class="flex items-center gap-2"><label class="text-xs font-bold bg-emerald-50 text-emerald-800 px-2.5 py-1 rounded-full border border-emerald-200 cursor-pointer"><input type="checkbox" id="ar" onchange="togAR()"> Auto-Refresh</label><button onclick="scan()" id="sb" class="bg-emerald-600 text-white px-3.5 py-1 rounded-lg text-xs font-bold">↻ Scan Live</button></div></header>
-<main class="max-w-7xl mx-auto p-3 space-y-3"><div class="grid md:grid-cols-2 gap-3"><div class="bg-white p-3 rounded-xl border border-emerald-200"><div class="text-xs font-black text-emerald-700 mb-2">▲ TOP 3 CONFIRMED BULLISH</div><div id="t3b" class="grid grid-cols-3 gap-2 text-xs text-slate-400">Click Scan Live</div></div><div class="bg-white p-3 rounded-xl border border-rose-200"><div class="text-xs font-black text-rose-700 mb-2">▼ TOP 3 CONFIRMED BEARISH</div><div id="t3r" class="grid grid-cols-3 gap-2 text-xs text-slate-400">Click Scan Live</div></div></div>
-<div class="bg-white p-2.5 rounded-xl border flex justify-between items-center text-xs"><div class="flex gap-1.5"><button onclick="sf('ALL')" class="bg-indigo-600 text-white px-3 py-1 rounded-full font-bold">All <span id="ca">0</span></button><button onclick="sf('BULLISH')" class="text-emerald-700 px-3 py-1 font-bold">Bullish <span id="cb">0</span></button><button onclick="sf('BEARISH')" class="text-rose-700 px-3 py-1 font-bold">Bearish <span id="cr">0</span></button></div><span class="text-slate-400">Click any card for VWAP + Order Block Chart</span></div>
-<div id="cards" class="grid md:grid-cols-2 lg:grid-cols-3 gap-3"></div></main>
-<div id="cm" class="hidden fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4"><div class="bg-white rounded-2xl max-w-3xl w-full p-4"><div class="flex justify-between items-center pb-2 mb-2 border-b"><h3 id="mt" class="font-black">Chart</h3><button onclick="document.getElementById('cm').classList.add('hidden')" class="bg-slate-200 px-2.5 py-1 rounded text-xs font-bold">✕ Close</button></div><div id="cbx" class="w-full h-96"></div></div></div>
-<script>let data=[],flt='ALL',tm=null;function togAR(){if(document.getElementById('ar').checked){scan();tm=setInterval(scan,60000)}else clearInterval(tm)}function sf(t){flt=t;draw()}
-async function scan(){const b=document.getElementById('sb');b.innerText='Scanning...';b.disabled=true;try{const r=await fetch('/api/scan',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});const d=await r.json();data=d.stocks;document.getElementById('ca').innerText=d.total;document.getElementById('cb').innerText=d.bullish_count;document.getElementById('cr').innerText=d.bearish_count;r3('t3b',d.top3_bullish,1);r3('t3r',d.top3_bearish,0);draw()}catch(e){alert('Error')}b.innerText='↻ Scan Live';b.disabled=false}
-function r3(id,l,b){document.getElementById(id).innerHTML=l.map((s,i)=>`<div onclick='oc(${JSON.stringify(s)})' class="cursor-pointer p-2 rounded-lg ${b?'bull':'bear'}"><div class="font-black text-slate-900">#${i+1} ${s.symbol}</div><div class="font-bold ${b?'text-emerald-700':'text-rose-700'}">₹${s.close} (${s.change_pct}%)</div><div class="text-[10px] mt-1">Tgt: ₹${s.target} | SL: ₹${s.sl}</div></div>`).join('')}
-function draw(){const q=document.getElementById('q').value.toUpperCase();const f=data.filter(s=>(flt=='ALL'||s.trend==flt)&&s.symbol.includes(q));document.getElementById('cards').innerHTML=f.map(s=>{const b=s.trend=='BULLISH';return`<div onclick='oc(${JSON.stringify(s)})' class="cursor-pointer p-3 rounded-xl shadow-sm ${b?'bull':'bear'}"><div class="flex justify-between font-black text-sm"><span>${s.symbol} <span class="text-[10px] text-slate-500">${s.sector}</span></span><span class="${b?'text-emerald-700':'text-rose-700'}">${s.change_pct}%</span></div><div class="text-xs mt-1">Close: <b>₹${s.close}</b> • VWAP: <b class="text-blue-700">₹${s.vwap}</b> • Vol: <b>${s.vol_ratio}x</b></div><div class="flex justify-between text-[11px] mt-2 pt-1.5 border-t border-black/10 font-bold"><span>OB: ₹${b?(s.bull_ob?s.bull_ob.low+'-'+s.bull_ob.high:s.sl):(s.bear_ob?s.bear_ob.low+'-'+s.bear_ob.high:s.sl)}</span><span>Tgt: ₹${s.target} | SL: ₹${s.sl}</span></div></div>`}).join('')}
-function oc(s){document.getElementById('cm').classList.remove('hidden');document.getElementById('mt').innerText=`${s.symbol} (₹${s.close}) - VWAP & Order Block`;const box=document.getElementById('cbx');box.innerHTML='';const c=LightweightCharts.createChart(box,{width:box.clientWidth,height:380});const cs=c.addCandlestickSeries({upColor:'#10b981',downColor:'#ef4444'});cs.setData(s.candles);const vs=c.addLineSeries({color:'#2563eb',lineWidth:2});vs.setData(s.vwap_line);if(s.bull_ob){cs.createPriceLine({price:s.bull_ob.low,color:'#059669',lineWidth:2,title:'BULL OB'})}if(s.bear_ob){cs.createPriceLine({price:s.bear_ob.high,color:'#e11d48',lineWidth:2,title:'BEAR OB'})}c.timeScale().fitContent()}</script></body></html>"""
+HTML_UI = """<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BRAHMOS | Institutional F&O Order Block & VWAP Flow</title>
+<script src="https://unpkg.com"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;font-family:'Segoe UI',system-ui,-apple-system,sans-serif}
+body{background:#f1f5f9;color:#1e293b;font-size:13px}
+header{background:#fff;border-bottom:1px solid #cbd5e1;padding:10px 20px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;position:sticky;top:0;z-index:30;box-shadow:0 2px 4px rgba(0,0,0,0.04)}
+.brand{background:#0f172a;color:#34d399;font-weight:900;padding:6px 14px;border-radius:8px;font-size:15px;letter-spacing:1px}
+.search-box{background:#f8fafc;border:1px solid #cbd5e1;padding:6px 12px;border-radius:8px;font-size:12px;width:220px}
+.btn-scan{background:#059669;color:#fff;border:none;padding:7px 16px;border-radius:8px;font-weight:700;font-size:12px;cursor:pointer;box-shadow:0 1px 2px rgba(0,0,0,0.1)}
+.btn-scan:hover{background:#047857}
+.ar-pill{background:#ecfdf5;color:#065f46;border:1px solid #a7f3d0;padding:5px 12px;border-radius:20px;font-size:11px;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:6px}
+.container{max-width:1440px;margin:14px auto;padding:0 14px}
+.top3-wrap{display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:14px;margin-bottom:14px}
+.panel{background:#fff;border-radius:12px;padding:12px;border:1px solid #e2e8f0;box-shadow:0 1px 3px rgba(0,0,0,0.03)}
+.t3-cards{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
+.filter-bar{background:#fff;padding:8px 14px;border-radius:12px;border:1px solid #e2e8f0;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;margin-bottom:14px;gap:10px}
+.tab{border:none;padding:5px 14px;border-radius:20px;font-weight:700;font-size:12px;cursor:pointer;background:#f1f5f9;color:#475569}
+.tab.active{background:#4f46e5;color:#fff}
+.split-grid{display:grid;grid-template-columns:1fr 1.15fr;gap:14px}
+@media(max-width:1024px){.split-grid{grid-template-columns:1fr}}
+.left-split{display:grid;grid-template-columns:0.8fr 1.2fr;gap:10px}
+.breadth-box{background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:8px;display:flex;justify-content:space-around;text-align:center;margin-bottom:10px}
+.sec-row{display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid #f1f5f9;font-size:11px;font-weight:700}
+.tiles-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;max-height:640px;overflow-y:auto;padding-right:4px}
+.tile{background:#fff;border-radius:8px;padding:8px;cursor:pointer;border:1.5px solid #e2e8f0;transition:0.15s}
+.tile.b{border-color:#86efac}.tile.r{border-color:#fca5a5}
+.cards-col{display:flex;flex-direction:column;gap:10px;max-height:690px;overflow-y:auto;padding-right:4px}
+.s-card{border-radius:12px;padding:12px;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:12px;transition:0.2s}
+.s-card.b{background:linear-gradient(135deg,#f0fdf4,#dcfce7);border:1.5px solid #4ade80}
+.s-card.r{background:linear-gradient(135deg,#fef2f2,#fee2e2);border:1.5px solid #f87171}
+.s-card:hover{transform:translateY(-1px);box-shadow:0 4px 10px rgba(0,0,0,0.07)}
+.badge{width:28px;height:28px;border-radius:6px;color:#fff;font-weight:900;font-size:11px;display:flex;align-items:center;justify-content:center}
+.score-ring{width:28px;height:28px;border-radius:50%;background:#fff;font-weight:900;font-size:11px;display:flex;align-items:center;justify-content:center}
+.chart-box{background:rgba(255,255,255,0.92);padding:8px;border-radius:8px;display:flex;align-items:center;gap:10px;border:1px solid #fff}
+.lvl{padding:3px 6px;border-radius:4px;font-size:10px;font-weight:800;display:flex;justify-content:space-between;min-width:85px;margin-bottom:3px}
+.lvl-t{background:#fff1f2;color:#be123c;border:1px solid #fecdd3}
+.lvl-v{background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe}
+.lvl-s{background:#ecfdf5;color:#047857;border:1px solid #a7f3d0;margin-bottom:0}
+.modal{display:none;position:fixed;inset:0;background:rgba(15,23,42,0.75);z-index:50;align-items:center;justify-content:center;padding:16px}
+.modal.open{display:flex}
+.modal-body{background:#fff;border-radius:16px;max-width:880px;width:100%;padding:18px}
+</style>
+</head>
+<body>
+<header>
+  <div style="display:flex;align-items:center;gap:12px">
+    <span class="brand">🚀 BRAHMOS</span>
+    <input id="q" onkeyup="draw()" placeholder="Search F&O stocks & sectors..." class="search-box">
+  </div>
+  <div style="display:flex;align-items:center;gap:10px">
+    <label class="ar-pill"><input type="checkbox" id="ar" onchange="togAR()"> Auto-Refresh (60s)</label>
+    <button onclick="scan()" id="sb" class="btn-scan">↻ Scan Live</button>
+  </div>
+</header>
 
-@app.get("/", response_class=HTMLResponse)
-def home():
-    return HTML_UI
+<div class="container">
+  <div class="top3-wrap">
+    <div class="panel" style="border-color:#86efac">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <span style="font-weight:900;color:#047857;font-size:12px">▲ TOP 3 CONFIRMED BULLISH (ABOVE VWAP + OB)</span>
+        <span style="background:#dcfce7;color:#166534;padding:2px 6px;border-radius:4px;font-size:10px;font-weight:700">TOMORROW BUY</span>
+      </div>
+      <div id="t3b" class="t3-cards"><div style="color:#94a3b8;font-size:11px">Click "Scan Live" to load</div></div>
+    </div>
+    <div class="panel" style="border-color:#fca5a5">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <span style="font-weight:900;color:#be123c;font-size:12px">▼ TOP 3 CONFIRMED BEARISH (BELOW VWAP + OB)</span>
+        <span style="background:#fee2e2;color:#991b1b;padding:2px 6px;border-radius:4px;font-size:10px;font-weight:700">TOMORROW SHORT</span>
+      </div>
+      <div id="t3r" class="t3-cards"><div style="color:#94a3b8;font-size:11px">Click "Scan Live" to load</div></div>
+    </div>
+  </div>
+
+  <div class="filter-bar">
+    <div style="display:flex;gap:6px">
+      <button id="bALL" onclick="sf('ALL')" class="tab active">All <span id="ca">0</span></button>
+      <button id="bBULLISH" onclick="sf('BULLISH')" class="tab" style="color:#047857">Bullish <span id="cb">0</span></button>
+      <button id="bBEARISH" onclick="sf('BEARISH')" class="tab" style="color:#be123c">Bearish <span id="cr">0</span></button>
+    </div>
+    <div style="display:flex;align-items:center;gap:8px">
+      <span style="color:#64748b;font-weight:700;font-size:11px">SECTOR:</span>
+      <select id="secSel" onchange="draw()" style="padding:4px 8px;border-radius:6px;border:1px solid #cbd5e1;font-size:12px;font-weight:600"><option value="ALL">All sectors</option></select>
+    </div>
+  </div>
+
+  <div class="split-grid">
+    <div class="panel left-split">
+      <div style="border-right:1px solid #f1f5f9;padding-right:8px;display:flex;flex-direction:column;justify-content:space-between">
+        <div>
+          <div style="font-size:10px;font-weight:800;color:#64748b;margin-bottom:6px">F&O BREADTH & FLOW</div>
+          <div class="breadth-box">
+            <div><div style="font-size:9px;font-weight:800;color:#059669">▲ BULLISH</div><div id="bigB" style="font-size:20px;font-weight:900;color:#059669">0</div></div>
+            <div style="width:1px;background:#e2e8f0"></div>
+            <div><div style="font-size:9px;font-weight:800;color:#e11d48">▼ BEARISH</div><div id="bigR" style="font-size:20px;font-weight:900;color:#e11d48">0</div></div>
+          </div>
+          <div id="secList"></div>
+        </div>
+        <svg viewBox="0 0 200 100" style="width:100%;height:80px;margin-top:10px">
+          <path d="M 5 50 Q 80 10, 195 15" fill="none" stroke="#10b981" stroke-width="2"/>
+          <line x1="5" y1="50" x2="195" y2="50" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="3,3"/>
+          <path d="M 5 50 Q 80 90, 195 85" fill="none" stroke="#ef4444" stroke-width="2"/>
+          <circle cx="5" cy="50" r="3.5" fill="#0f172a"/>
+        </svg>
+      </div>
+      <div>
+        <div style="font-size:10px;font-weight:800;color:#64748b;margin-bottom:6px">F&O HEATMAP TILES</div>
+        <div id="tiles" class="tiles-grid"></div>
+      </div>
+    </div>
+
+    <div id="cards" class="cards-col">
+      <div class="panel" style="text-align:center;padding:40px;color:#64748b">മുകളിലെ <b>↻ Scan Live</b> ബട്ടൺ അമർത്തുക.</div>
+    </div>
+  </div>
+</div>
+
+<div id="cm" class="modal">
+  <div class="modal-body">
+    <div style="display:flex;justify-content:space-between;align-items:center;padding-bottom:8px;margin-bottom:8px;border-bottom:1px solid #e2e8f0">
+      <h3 id="mt" style="font-size:16px;font-weight:900">Chart</h3>
+      <button onclick="document.getElementById('cm').classList.remove('open')" style="background:#e2e8f0;border:none;padding:5px 12px;border-radius:6px;font-weight:700;cursor:pointer">✕ Close</button>
+    </div>
+    <div id="cbx" style="width:100%;height:400px"></div>
+    <div style="margin-top:8px;font-size:12px;font-weight:700;display:flex;gap:16px">
+      <span style="color:#2563eb">━ Institutional VWAP</span>
+      <span style="color:#059669">━ Bullish Order Block (Support)</span>
+      <span style="color:#e11d48">━ Bearish Order Block (Resistance)</span>
+    </div>
+  </div>
+</div>
+
+<script>
+let data=[],flt='ALL',tm=null;
+function togAR(){if(document.getElementById('ar').checked){scan();tm=setInterval(scan,60000)}else clearInterval(tm)}
+function sf(t){flt=t;['ALL','BULLISH','BEARISH'].forEach(x=>document.getElementById('b'+x).classList.toggle('active',x===t));draw()}
+async function scan(){
+  const b=document.getElementById('sb');b.innerText='Scanning...';b.disabled=true;
+  try{
+    const r=await fetch('/api/scan',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+    const d=await r.json();data=d.stocks;
