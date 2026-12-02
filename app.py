@@ -1,6 +1,6 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
@@ -9,18 +9,8 @@ import numpy as np
 import yfinance as yf
 import requests
 
-app = FastAPI(title="BRAHMOS Live Broker F&O Screener")
-
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
-
-@app.get("/")
-def serve_home():
-    return FileResponse("index.html")
+app = FastAPI(title="BRAHMOS F&O Screener")
+app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 
 class ScanConfig(BaseModel):
     broker_name: str = "FALLBACK"
@@ -31,152 +21,106 @@ class ScanConfig(BaseModel):
     risk_per_trade: float = 250.0
 
 ALL_FNO_STOCKS = [
-    ("AARTIIND.NS", "CHEMICALS"), ("ABB.NS", "CAPITAL GOODS"), ("ABCAPITAL.NS", "FINANCE"),
-    ("ABFRL.NS", "RETAIL"), ("ACC.NS", "CEMENT"), ("ADANIENT.NS", "INFRA"),
-    ("ADANIPORTS.NS", "INFRA"), ("ALKEM.NS", "PHARMA"), ("AMBUJACEM.NS", "CEMENT"),
-    ("ANGELONE.NS", "FINANCE"), ("APOLLOHOSP.NS", "HEALTHCARE"), ("APOLLOTYRE.NS", "AUTO"),
-    ("ASHOKLEY.NS", "AUTO"), ("ASIANPAINT.NS", "CONSUMER"), ("ASTRAL.NS", "CAPITAL GOODS"),
-    ("AUBANK.NS", "BANKING"), ("AUROPHARMA.NS", "PHARMA"), ("AXISBANK.NS", "BANKING"),
-    ("BAJAJ-AUTO.NS", "AUTO"), ("BAJAJFINSV.NS", "FINANCE"), ("BAJFINANCE.NS", "FINANCE"),
-    ("BALKRISIND.NS", "AUTO"), ("BANDHANBNK.NS", "BANKING"), ("BANKBARODA.NS", "BANKING"),
-    ("BATAINDIA.NS", "CONSUMER"), ("BEL.NS", "DEFENCE"), ("BERGEPAINT.NS", "CONSUMER"),
-    ("BHARATFORG.NS", "AUTO"), ("BHARTIARTL.NS", "TELECOM"), ("BHEL.NS", "CAPITAL GOODS"),
-    ("BIOCON.NS", "PHARMA"), ("BOSCHLTD.NS", "AUTO"), ("BPCL.NS", "OIL & GAS"),
-    ("BRITANNIA.NS", "FMCG"), ("BSE.NS", "FINANCE"), ("BSOFT.NS", "IT"),
-    ("CAMS.NS", "FINANCE"), ("CANBK.NS", "BANKING"), ("CANFINHOME.NS", "FINANCE"),
-    ("CDSL.NS", "FINANCE"), ("CGPOWER.NS", "CAPITAL GOODS"), ("CHAMBLFERT.NS", "CHEMICALS"),
-    ("CHOLAFIN.NS", "FINANCE"), ("CIPLA.NS", "PHARMA"), ("COALINDIA.NS", "METALS"),
-    ("COFORGE.NS", "IT"), ("COLPAL.NS", "FMCG"), ("CONCOR.NS", "LOGISTICS"),
-    ("COROMANDEL.NS", "CHEMICALS"), ("CROMPTON.NS", "CONSUMER"), ("CUB.NS", "BANKING"),
-    ("CUMMINSIND.NS", "CAPITAL GOODS"), ("CYIENT.NS", "IT"), ("DABUR.NS", "FMCG"),
-    ("DALBHARAT.NS", "CEMENT"), ("DEEPAKNTR.NS", "CHEMICALS"), ("DELHIVERY.NS", "LOGISTICS"),
-    ("DIVISLAB.NS", "PHARMA"), ("DIXON.NS", "ELECTRONICS"), ("DLF.NS", "REALTY"),
-    ("DRREDDY.NS", "PHARMA"), ("EICHERMOT.NS", "AUTO"), ("ESCORTS.NS", "AUTO"),
+    ("ADANIENT.NS", "INFRA"), ("ADANIPORTS.NS", "INFRA"), ("ASHOKLEY.NS", "AUTO"),
+    ("ASIANPAINT.NS", "CONSUMER"), ("AUBANK.NS", "BANKING"), ("AUROPHARMA.NS", "PHARMA"),
+    ("AXISBANK.NS", "BANKING"), ("BAJAJ-AUTO.NS", "AUTO"), ("BAJFINANCE.NS", "FINANCE"),
+    ("BANDHANBNK.NS", "BANKING"), ("BANKBARODA.NS", "BANKING"), ("BEL.NS", "DEFENCE"),
+    ("BHARTIARTL.NS", "TELECOM"), ("BHEL.NS", "CAP GOODS"), ("BIOCON.NS", "PHARMA"),
+    ("BPCL.NS", "OIL & GAS"), ("BSE.NS", "FINANCE"), ("CANBK.NS", "BANKING"),
+    ("CDSL.NS", "FINANCE"), ("CHOLAFIN.NS", "FINANCE"), ("CIPLA.NS", "PHARMA"),
+    ("COALINDIA.NS", "METALS"), ("COFORGE.NS", "IT"), ("DABUR.NS", "FMCG"),
+    ("DLF.NS", "REALTY"), ("DRREDDY.NS", "PHARMA"), ("EICHERMOT.NS", "AUTO"),
     ("EXIDEIND.NS", "AUTO"), ("FEDERALBNK.NS", "BANKING"), ("GAIL.NS", "OIL & GAS"),
-    ("GLENMARK.NS", "PHARMA"), ("GMRAIRPORT.NS", "INFRA"), ("GNFC.NS", "CHEMICALS"),
-    ("GODREJCP.NS", "FMCG"), ("GODREJPROP.NS", "REALTY"), ("GRANULES.NS", "PHARMA"),
-    ("GRASIM.NS", "CEMENT"), ("GUJGASLTD.NS", "OIL & GAS"), ("HAL.NS", "DEFENCE"),
-    ("HAVELLS.NS", "CONSUMER"), ("HCLTECH.NS", "IT"), ("HDFCAMC.NS", "FINANCE"),
-    ("HDFCBANK.NS", "BANKING"), ("HDFCLIFE.NS", "INSURANCE"), ("HEROMOTOCO.NS", "AUTO"),
-    ("HFCL.NS", "TELECOM"), ("HINDALCO.NS", "METALS"), ("HINDCOPPER.NS", "METALS"),
-    ("HINDPETRO.NS", "OIL & GAS"), ("HINDUNILVR.NS", "FMCG"), ("HUDCO.NS", "FINANCE"),
-    ("ICICIBANK.NS", "BANKING"), ("ICICIGI.NS", "INSURANCE"), ("ICICIPRULI.NS", "INSURANCE"),
-    ("IDEA.NS", "TELECOM"), ("IDFCFIRSTB.NS", "BANKING"), ("IEX.NS", "POWER"),
-    ("IGL.NS", "OIL & GAS"), ("INDHOTEL.NS", "HOSPITALITY"), ("INDIAMART.NS", "IT"),
-    ("INDIANB.NS", "BANKING"), ("INDIGO.NS", "AVIATION"), ("INDUSINDBK.NS", "BANKING"),
-    ("INDUSTOWER.NS", "TELECOM"), ("INFY.NS", "IT"), ("IOC.NS", "OIL & GAS"),
-    ("IPCALAB.NS", "PHARMA"), ("IRB.NS", "INFRA"), ("IRCTC.NS", "RAILWAYS"),
+    ("GODREJPROP.NS", "REALTY"), ("GRASIM.NS", "CEMENT"), ("HAL.NS", "DEFENCE"),
+    ("HAVELLS.NS", "CONSUMER"), ("HCLTECH.NS", "IT"), ("HDFCBANK.NS", "BANKING"),
+    ("HEROMOTOCO.NS", "AUTO"), ("HINDALCO.NS", "METALS"), ("HINDCOPPER.NS", "METALS"),
+    ("HINDPETRO.NS", "OIL & GAS"), ("HINDUNILVR.NS", "FMCG"), ("ICICIBANK.NS", "BANKING"),
+    ("IDFCFIRSTB.NS", "BANKING"), ("IEX.NS", "POWER"), ("INDHOTEL.NS", "HOTEL"),
+    ("INDIGO.NS", "AVIATION"), ("INDUSINDBK.NS", "BANKING"), ("INDUSTOWER.NS", "TELECOM"),
+    ("INFY.NS", "IT"), ("IOC.NS", "OIL & GAS"), ("IRCTC.NS", "RAILWAYS"),
     ("IRFC.NS", "FINANCE"), ("ITC.NS", "FMCG"), ("JINDALSTEL.NS", "METALS"),
-    ("JIOFIN.NS", "FINANCE"), ("JKCEMENT.NS", "CEMENT"), ("JSL.NS", "METALS"),
-    ("JSWENERGY.NS", "POWER"), ("JSWSTEEL.NS", "METALS"), ("JUBLFOOD.NS", "CONSUMER"),
-    ("KALYANKJIL.NS", "CONSUMER"), ("KEI.NS", "CAPITAL GOODS"), ("KPITTECH.NS", "IT"),
-    ("KOTAKBANK.NS", "BANKING"), ("LALPATHLAB.NS", "HEALTHCARE"), ("LAURUSLABS.NS", "PHARMA"),
-    ("LICHSGFIN.NS", "FINANCE"), ("LICI.NS", "INSURANCE"), ("LODHA.NS", "REALTY"),
-    ("LT.NS", "INFRA"), ("LTF.NS", "FINANCE"), ("LTIM.NS", "IT"),
-    ("LTTS.NS", "IT"), ("LUPIN.NS", "PHARMA"), ("M&M.NS", "AUTO"),
-    ("M&MFIN.NS", "FINANCE"), ("MANAPPURAM.NS", "FINANCE"), ("MARICO.NS", "FMCG"),
-    ("MARUTI.NS", "AUTO"), ("MAXHEALTH.NS", "HEALTHCARE"), ("MCX.NS", "FINANCE"),
-    ("METROPOLIS.NS", "HEALTHCARE"), ("MFSL.NS", "INSURANCE"), ("MGL.NS", "OIL & GAS"),
-    ("MOTHERSON.NS", "AUTO"), ("MPHASIS.NS", "IT"), ("MRF.NS", "AUTO"),
-    ("MUTHOOTFIN.NS", "FINANCE"), ("NATIONALUM.NS", "METALS"), ("NAUKRI.NS", "IT"),
-    ("NAVINFLUOR.NS", "CHEMICALS"), ("NCC.NS", "INFRA"), ("NESTLEIND.NS", "FMCG"),
-    ("NHPC.NS", "POWER"), ("NMDC.NS", "METALS"), ("NTPC.NS", "POWER"),
-    ("OBEROIRLTY.NS", "REALTY"), ("OFSS.NS", "IT"), ("OIL.NS", "OIL & GAS"),
-    ("ONGC.NS", "OIL & GAS"), ("PAGEIND.NS", "CONSUMER"), ("PAYTM.NS", "FINTECH"),
-    ("PEL.NS", "FINANCE"), ("PERSISTENT.NS", "IT"), ("PETRONET.NS", "OIL & GAS"),
-    ("PFC.NS", "FINANCE"), ("PIDILITIND.NS", "CHEMICALS"), ("PIIND.NS", "CHEMICALS"),
-    ("PNB.NS", "BANKING"), ("POLICYBZR.NS", "FINTECH"), ("POLYCAB.NS", "CAPITAL GOODS"),
-    ("POONAWALLA.NS", "FINANCE"), ("POWERGRID.NS", "POWER"), ("PRESTIGE.NS", "REALTY"),
-    ("PVRINOX.NS", "MEDIA"), ("RAMCOCEM.NS", "CEMENT"), ("RBLBANK.NS", "BANKING"),
+    ("JIOFIN.NS", "FINANCE"), ("JSWSTEEL.NS", "METALS"), ("KOTAKBANK.NS", "BANKING"),
+    ("LAURUSLABS.NS", "PHARMA"), ("LICHSGFIN.NS", "FINANCE"), ("LT.NS", "INFRA"),
+    ("LUPIN.NS", "PHARMA"), ("M&M.NS", "AUTO"), ("MANAPPURAM.NS", "FINANCE"),
+    ("MARUTI.NS", "AUTO"), ("MCX.NS", "FINANCE"), ("MOTHERSON.NS", "AUTO"),
+    ("NATIONALUM.NS", "METALS"), ("NMDC.NS", "METALS"), ("NTPC.NS", "POWER"),
+    ("ONGC.NS", "OIL & GAS"), ("PFC.NS", "FINANCE"), ("PNB.NS", "BANKING"),
+    ("POLYCAB.NS", "CAP GOODS"), ("POWERGRID.NS", "POWER"), ("RBLBANK.NS", "BANKING"),
     ("RECLTD.NS", "FINANCE"), ("RELIANCE.NS", "OIL & GAS"), ("SAIL.NS", "METALS"),
-    ("SBICARD.NS", "FINANCE"), ("SBILIFE.NS", "INSURANCE"), ("SBIN.NS", "BANKING"),
-    ("SHREECEM.NS", "CEMENT"), ("SHRIRAMFIN.NS", "FINANCE"), ("SIEMENS.NS", "CAPITAL GOODS"),
-    ("SJVN.NS", "POWER"), ("SONACOMS.NS", "AUTO"), ("SRF.NS", "CHEMICALS"),
-    ("SUNPHARMA.NS", "PHARMA"), ("SUNTV.NS", "MEDIA"), ("SUPREMEIND.NS", "CAPITAL GOODS"),
-    ("SYNGENE.NS", "PHARMA"), ("TATACHEM.NS", "CHEMICALS"), ("TATACOMM.NS", "TELECOM"),
-    ("TATACONSUM.NS", "FMCG"), ("TATAELXSI.NS", "IT"), ("TATAMOTORS.NS", "AUTO"),
-    ("TATAPOWER.NS", "POWER"), ("TATASTEEL.NS", "METALS"), ("TCS.NS", "IT"),
-    ("TECHM.NS", "IT"), ("TIINDIA.NS", "AUTO"), ("TITAN.NS", "CONSUMER"),
-    ("TORNTPHARM.NS", "PHARMA"), ("TRENT.NS", "RETAIL"), ("TVSMOTOR.NS", "AUTO"),
-    ("UBL.NS", "FMCG"), ("ULTRACEMCO.NS", "CEMENT"), ("UNIONBANK.NS", "BANKING"),
-    ("UNITDSPR.NS", "FMCG"), ("UPL.NS", "CHEMICALS"), ("VBL.NS", "FMCG"),
+    ("SBIN.NS", "BANKING"), ("SHRIRAMFIN.NS", "FINANCE"), ("SUNPHARMA.NS", "PHARMA"),
+    ("TATAMOTORS.NS", "AUTO"), ("TATAPOWER.NS", "POWER"), ("TATASTEEL.NS", "METALS"),
+    ("TCS.NS", "IT"), ("TECHM.NS", "IT"), ("TITAN.NS", "CONSUMER"),
+    ("TRENT.NS", "RETAIL"), ("TVSMOTOR.NS", "AUTO"), ("ULTRACEMCO.NS", "CEMENT"),
     ("VEDL.NS", "METALS"), ("VOLTAS.NS", "CONSUMER"), ("WIPRO.NS", "IT"),
-    ("YESBANK.NS", "BANKING"), ("ZOMATO.NS", "CONSUMER TECH"), ("ZYDUSLIFE.NS", "PHARMA")
+    ("ZOMATO.NS", "TECH"), ("ZYDUSLIFE.NS", "PHARMA")
 ]
 
-INSTRUMENT_MAP = {}
-
-def load_upstox_instruments():
-    global INSTRUMENT_MAP
-    if INSTRUMENT_MAP:
-        return
-    try:
-        url = "https://upstox.com"
-        df_inst = pd.read_json(url, compression="gzip")
-        eq_df = df_inst[df_inst["segment"] == "NSE_EQ"]
-        for _, row in eq_df.iterrows():
-            INSTRUMENT_MAP[row["trading_symbol"]] = row["instrument_key"]
-    except Exception:
-        pass
-
-def fetch_candles_from_broker(symbol: str, config: ScanConfig):
-    clean_sym = symbol.replace(".NS", "")
-    to_date = datetime.now().strftime("%Y-%m-%d")
-    from_date = (datetime.now() - timedelta(days=90)).strftime("%Y-%m-%d")
-
-    if config.broker_name == "UPSTOX" and config.access_token:
-        load_upstox_instruments()
-        inst_key = INSTRUMENT_MAP.get(clean_sym)
-        if inst_key:
-            try:
-                encoded_key = inst_key.replace("|", "%7C")
-                url = f"https://upstox.com{encoded_key}/day/{to_date}/{from_date}"
-                headers = {"Accept": "application/json", "Authorization": f"Bearer {config.access_token}"}
-                resp = requests.get(url, headers=headers, timeout=5).json()
-                candles = resp.get("data", {}).get("candles", [])
-                if candles:
-                    candles.reverse()
-                    df = pd.DataFrame(candles, columns=["Date", "Open", "High", "Low", "Close", "Volume", "OI"])
-                    df["Date"] = pd.to_datetime(df["Date"])
-                    df.set_index("Date", inplace=True)
-                    return df
-            except Exception:
-                pass
-
-    return yf.Ticker(symbol).history(period="3mo", interval="1d")
-
-def find_accurate_order_blocks(df: pd.DataFrame):
-    bullish_ob = None
-    bearish_ob = None
+def find_ob(df):
+    bull_ob, bear_ob = None, None
     vol_avg = df['Volume'].rolling(20).mean()
-    current_close = float(df.iloc[-1]['Close'])
+    curr_close = float(df.iloc[-1]['Close'])
+    for i in range(len(df) - 20, len(df) - 2):
+        c1, c2, c3 = df.iloc[i], df.iloc[i + 1], df.iloc[i + 2]
+        b1, b2 = abs(c1['Close'] - c1['Open']), abs(c2['Close'] - c2['Open'])
+        av = vol_avg.iloc[i + 1] if not np.isnan(vol_avg.iloc[i + 1]) else c2['Volume']
+        if c1['Close'] < c1['Open'] and c2['Close'] > c2['Open'] and b2 > b1 * 1.5 and c2['Volume'] > av * 1.2 and c3['Low'] > c1['High']:
+            if curr_close > float(c1['Low']):
+                bull_ob = {"low": round(float(c1['Low']), 2), "high": round(float(c1['High']), 2)}
+        if c1['Close'] > c1['Open'] and c2['Close'] < c2['Open'] and b2 > b1 * 1.5 and c2['Volume'] > av * 1.2 and c3['High'] < c1['Low']:
+            if curr_close < float(c1['High']):
+                bear_ob = {"low": round(float(c1['Low']), 2), "high": round(float(c1['High']), 2)}
+    return bull_ob, bear_ob
 
-    for i in range(len(df) - 25, len(df) - 2):
-        c1 = df.iloc[i]
-        c2 = df.iloc[i + 1]
-        c3 = df.iloc[i + 2]
-        body_c1 = abs(c1['Close'] - c1['Open'])
-        body_c2 = abs(c2['Close'] - c2['Open'])
-        avg_v = vol_avg.iloc[i + 1] if not np.isnan(vol_avg.iloc[i + 1]) else c2['Volume']
-
-        if (c1['Close'] < c1['Open'] and c2['Close'] > c2['Open'] and
-                body_c2 > body_c1 * 1.6 and c2['Volume'] > avg_v * 1.2 and c3['Low'] > c1['High']):
-            if current_close > float(c1['Low']):
-                bullish_ob = {"low": round(float(c1['Low']), 2), "high": round(float(c1['High']), 2)}
-
-        if (c1['Close'] > c1['Open'] and c2['Close'] < c2['Open'] and
-                body_c2 > body_c1 * 1.6 and c2['Volume'] > avg_v * 1.2 and c3['High'] < c1['Low']):
-            if current_close < float(c1['High']):
-                bearish_ob = {"low": round(float(c1['Low']), 2), "high": round(float(c1['High']), 2)}
-
-    return bullish_ob, bearish_ob
-
-def process_single_stock(item, config: ScanConfig):
-    symbol, sector = item
+def scan_one(item, cfg: ScanConfig):
+    sym, sec = item
     try:
-        df = fetch_candles_from_broker(symbol, config)
-        if df is None or len(df) < 35:
-            return None
+        df = yf.Ticker(sym).history(period="3mo", interval="1d")
+        if df is None or len(df) < 30: return None
+        td, pr = df.iloc[-1], df.iloc[-2]
+        cp = float(td['Close'])
+        if not (cfg.min_price <= cp <= cfg.max_price): return None
+        chg = round(((cp - float(pr['Close'])) / float(pr['Close'])) * 100, 2)
+        tp = (df['High'] + df['Low'] + df['Close']) / 3.0
+        df['VWAP'] = (tp * df['Volume']).rolling(20).sum() / df['Volume'].rolling(20).sum()
+        vwap = round(float(df['VWAP'].iloc[-1]), 2)
+        ema20 = float(df['Close'].ewm(span=20).mean().iloc[-1])
+        vsma = float(df['Volume'].rolling(20).mean().iloc[-1])
+        vrat = round(float(td['Volume']) / vsma, 2) if vsma > 0 else 1.0
+        bull_ob, bear_ob = find_ob(df)
+        bs, brs = 0, 0
+        if cp > float(td['Open']) and chg > 0.5: bs += 25
+        if cp > vwap: bs += 30
+        if cp > ema20: bs += 25
+        if vrat >= 1.3: bs += 20
+        if cp < float(td['Open']) and chg < -0.5: brs += 25
+        if cp < vwap: brs += 30
+        if cp < ema20: brs += 25
+        if vrat >= 1.3: brs += 20
+        if bs >= brs:
+            trend, score = "BULLISH", bs
+            sl = bull_ob['low'] if bull_ob else round(cp * 0.988, 2)
+            tgt = round(cp + max(cp - sl, 1.0) * 2, 2)
+        else:
+            trend, score = "BEARISH", brs
+            sl = bear_ob['high'] if bear_ob else round(cp * 1.012, 2)
+            tgt = round(cp - max(sl - cp, 1.0) * 2, 2)
+        qty = max(1, int(cfg.risk_per_trade // max(abs(cp - sl), 1.0)))
+        candles = [{"time": i.strftime("%Y-%m-%d"), "open": round(float(r['Open']), 2), "high": round(float(r['High']), 2), "low": round(float(r['Low']), 2), "close": round(float(r['Close']), 2)} for i, r in df.tail(30).iterrows()]
+        vwap_l = [{"time": i.strftime("%Y-%m-%d"), "value": round(float(r['VWAP']), 2)} for i, r in df.tail(30).iterrows() if not np.isnan(r['VWAP'])]
+        return {"symbol": sym.replace(".NS", ""), "sector": sec, "close": round(cp, 2), "change_pct": chg, "trend": trend, "score": score, "vol_ratio": vrat, "vwap": vwap, "bull_ob": bull_ob, "bear_ob": bear_ob, "sl": sl, "target": tgt, "qty": qty, "candles": candles, "vwap_line": vwap_l}
+    except Exception:
+        return None
 
-        today = df.iloc[-1]
-        prev = df.iloc[-2]
+@app.post("/api/scan")
+def api_scan(cfg: ScanConfig):
+    with ThreadPoolExecutor(max_workers=15) as ex:
+        res = [r for r in ex.map(lambda x: scan_one(x, cfg), ALL_FNO_STOCKS) if r]
+    bulls = sorted([s for s in res if s["trend"] == "BULLISH"], key=lambda x: x["score"], reverse=True)
+    bears = sorted([s for s in res if s["trend"] == "BEARISH"], key=lambda x: x["score"], reverse=True)
+    return {"total": len(res), "bullish_count": len(bulls), "bearish_count": len(bears), "top3_bullish": bulls[:3], "top3_bearish": bears[:3], "stocks": sorted(res, key=lambda x: x["score"], reverse=True)}
+
+HTML_UI = """<!DOCTYPE html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>BRAHMOS F&O Screener</title><script src="https://tailwindcss.com"></script><script src="https://unpkg.com"></script><style>body{background:#f4f6f9;font-family:sans-serif}.bull{background:#f0fdf4;border:1.5px solid #4ade80}.bear{background:#fef2f2;border:1.5px solid #f87171}</style></head><body class="text-slate-800">
+<header class="bg-white border-b px-4 py-2.5 flex flex-wrap justify-between items-center sticky top-0 z-20 shadow-sm"><div class="flex items-center gap-3"><span class="bg-slate-900 text-emerald-400 font-black px-3 py-1 rounded-lg text-sm">🚀 BRAHMOS</span><input id="q" onkeyup="draw()" placeholder="Search F&O..." class="bg-slate-100 rounded px-3 py-1 text-xs border"></div><div class="flex items-center gap-2"><label class="text-xs font-bold bg-emerald-50 text-emerald-800 px-2.5 py-1 rounded-full border border-emerald-200 cursor-pointer"><input type="checkbox" id="ar" onchange="togAR()"> Auto-Refresh</label><button onclick="scan()" id="sb" class="bg-emerald-600 text-white px-3.5 py-1 rounded-lg text-xs font-bold">↻ Scan Live</button></div></header>
+<main class="max-w-7xl mx-auto p-3 space-y-3"><div class="grid md:grid-cols-2 gap-3"><div class="bg-white p-3 rounded-xl border border-emerald-200"><div class="text-xs font-black text-emerald-700 mb-2">▲ TOP 3 CONFIRMED BULLISH</div><div id="t3b" class="grid grid-cols-3 gap-2 text-xs text-slate-400">Click Scan Live</div></div><div class="bg-white p-3 rounded-xl border border-rose-200"><div class="text-xs font-black text-rose-700 mb-2">▼ TOP 3 CONFIRMED BEARISH</div><div id="t3r" class="grid grid-cols-3 gap-2 text-xs text-slate-400">Click Scan Live</div></div></div>
+<div class="bg-white p-2.5 rounded-xl border flex justify-between items-center text-xs"><div class="flex gap-1.5"><button onclick="sf('ALL')" class="bg-indigo-600 text-white px-3 py-1 rounded-full font-bold">All <span id="ca">0</span></button><button onclick="sf('BULLISH')" class="text-emerald-700 px-3 py-1 font-bold">Bullish <span id="cb">0</span></button><button onclick="sf('BEARISH')" class="text-rose-700 px-3 py-1 font-bold">Bearish <span id="cr">0</span></button></div><span class="text-slate-400">Click any card for VWAP + Order Block Chart</span></div>
+<div id="cards" class="grid md:grid-cols-2 lg:grid-cols-3 gap-3"></div></main>
