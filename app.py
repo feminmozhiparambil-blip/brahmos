@@ -146,23 +146,26 @@ def fetch_candles_from_broker(symbol: str, config: ScanConfig):
     return yf.Ticker(symbol).history(period="3mo", interval="1d")
 
 def find_accurate_order_blocks(df: pd.DataFrame):
-    bullish_ob, bearish_ob = None, None
+    bullish_ob = None
+    bearish_ob = None
     vol_avg = df['Volume'].rolling(20).mean()
     current_close = float(df.iloc[-1]['Close'])
 
     for i in range(len(df) - 25, len(df) - 2):
-        c1, c2, c3 = df.iloc[i], df.iloc[i + 1], df.iloc[i + 2]
+        c1 = df.iloc[i]
+        c2 = df.iloc[i + 1]
+        c3 = df.iloc[i + 2]
         body_c1 = abs(c1['Close'] - c1['Open'])
         body_c2 = abs(c2['Close'] - c2['Open'])
         avg_v = vol_avg.iloc[i + 1] if not np.isnan(vol_avg.iloc[i + 1]) else c2['Volume']
 
-        if (c1['Close'] < c1['Open'] and c2['Close'] > c2['Open'] and 
-            body_c2 > body_c1 * 1.6 and c2['Volume'] > avg_v * 1.2 and c3['Low'] > c1['High']):
+        if (c1['Close'] < c1['Open'] and c2['Close'] > c2['Open'] and
+                body_c2 > body_c1 * 1.6 and c2['Volume'] > avg_v * 1.2 and c3['Low'] > c1['High']):
             if current_close > float(c1['Low']):
                 bullish_ob = {"low": round(float(c1['Low']), 2), "high": round(float(c1['High']), 2)}
 
-        if (c1['Close'] > c1['Open'] and c2['Close'] < c2['Open'] and 
-            body_c2 > body_c1 * 1.6 and c2['Volume'] > avg_v * 1.2 and c3['High'] < c1['Low']):
+        if (c1['Close'] > c1['Open'] and c2['Close'] < c2['Open'] and
+                body_c2 > body_c1 * 1.6 and c2['Volume'] > avg_v * 1.2 and c3['High'] < c1['Low']):
             if current_close < float(c1['High']):
                 bearish_ob = {"low": round(float(c1['Low']), 2), "high": round(float(c1['High']), 2)}
 
@@ -175,7 +178,5 @@ def process_single_stock(item, config: ScanConfig):
         if df is None or len(df) < 35:
             return None
 
-        today, prev = df.iloc[-1], df.iloc[-2]
-        close_p = float(today['Close'])
-        if not (config.min_price <= close_p <= config.max_price):
-s
+        today = df.iloc[-1]
+        prev = df.iloc[-2]
